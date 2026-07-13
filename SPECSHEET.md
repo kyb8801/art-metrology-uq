@@ -32,6 +32,40 @@ A large condition number means errors concentrate along this
 combination — reporting a single per-parameter error bar would
 hide this, so we state it explicitly.
 
+### 3b. Breaking near-degeneracy by adding a polarization channel
+
+Degeneracy is an information problem, so the only cure is more
+independent information. The shear (S) channel reads different
+elastic constants than the longitudinal (P) channel — the acoustic
+analogue of adding a second optical polarization (TE -> TE+TM).
+
+| channels | lambda_min (Fisher) | lambda_max | condition number |
+|---|---|---|---|
+| P | 1134 | 4380 | 3.86 |
+| S | 796.2 | 5069 | 6.37 |
+| PS | 1941 | 9438 | 4.86 |
+
+Adding S raises the worst-direction information by 1.71x at
+this operating point. Channels add information; they never remove it.
+
+### 3c. E-optimal measurement recipe (designed before measuring)
+
+Greedy selection over a catalogue of polarization x frequency-band
+channels, maximizing lambda_min at each step (noise sigma = 0.02). Selected: P 97-173 GHz -> P 20-97 GHz -> P 173-250 GHz -> S 97-173 GHz -> S 20-97 GHz -> S 173-250 GHz.
+
+| step | added channel | lambda_min after |
+|---|---|---|
+| 1 | P 97-173 GHz | 273.9 |
+| 2 | P 20-97 GHz | 859.2 |
+| 3 | P 173-250 GHz | 1171 |
+| 4 | S 97-173 GHz | 1423 |
+| 5 | S 20-97 GHz | 1661 |
+| 6 | S 173-250 GHz | 1772 |
+
+The recipe is computed from the forward model alone — the
+measurement plan is optimized in simulation, before any physical
+measurement exists.
+
 ## 4. Distribution-free guarantee — split conformal, two regimes
 
 Ensembles: 120 random cases per noise level, half

@@ -18,6 +18,9 @@ Two validated physics blocks:
    is numerically stable. A buried defect is modeled as a thin compliant
    low-impedance layer at a given depth (see beol_stack docstring for
    why an ideal air gap is a degenerate, thickness-blind choice).
+   Both longitudinal (P) and shear (S) polarizations are supported —
+   adding the S channel is the acoustic analogue of adding a second
+   optical polarization, and measurably breaks near-degeneracy.
 
 This is deliberately simple, reproducible physics. It is NOT a claim of
 system-level ART performance on real chips (see LIMITS.md).
@@ -87,9 +90,19 @@ def identify_material(
 # 2. 1-D layered-stack reflection (transfer matrix / input impedance)
 # ----------------------------------------------------------------------
 
-def _kz(m: Material, f: np.ndarray, q_factor: float) -> np.ndarray:
+def _velocity(m: Material, wave: str) -> float:
+    """Phase velocity for the chosen polarization ("P" longitudinal, "S" shear)."""
+    return m.vL if wave == "P" else m.vT
+
+
+def _impedance(m: Material, wave: str) -> float:
+    """Acoustic impedance rho*v for the chosen polarization."""
+    return m.rho * _velocity(m, wave)
+
+
+def _kz(m: Material, f: np.ndarray, q_factor: float, wave: str = "P") -> np.ndarray:
     """Complex wavenumber with a simple constant-Q loss model."""
-    k = 2.0 * np.pi * f / m.vL
+    k = 2.0 * np.pi * f / _velocity(m, wave)
     if q_factor and np.isfinite(q_factor):
         k = k * (1.0 + 0.5j / q_factor)
     return k
@@ -101,6 +114,7 @@ def reflection_spectrum(
     incident: str = "Si",
     substrate: str = "Si",
     q_factor: float = np.inf,
+    wave: str = "P",
 ) -> np.ndarray:
     """|r|^2 of a layer stack between two half-spaces.
 
@@ -109,16 +123,28 @@ def reflection_spectrum(
 
         Z_in = Z_j * (Z_load - i Z_j tan(k d)) / (Z_j - i Z_load tan(k d))
 
-    Lossless energy check |r|^2 <= 1 is enforced in tests.
+    wave="P" uses longitudinal velocity/impedance; wave="S" uses shear
+    (normal-incidence SH polarization — the acoustic analogue of adding
+    a second optical polarization channel). Fluids (vT=0) cannot support
+    shear: an S-wave meeting a fluid layer sees a zero-impedance (free)
+    boundary, i.e. total reflection. Lossless energy |r|^2 <= 1 is
+    enforced in tests for both polarizations.
     """
+    if wave not in ("P", "S"):
+        raise ValueError(f"wave must be 'P' or 'S', got {wave!r}")
     f = np.asarray(freqs_hz, dtype=float)
-    z_load = np.full_like(f, get(substrate).Z, dtype=complex)
+    z_load = np.full_like(f, _impedance(get(substrate), wave), dtype=complex)
     for name, d in reversed(layers):
         m = get(name)
-        kd = _kz(m, f, q_factor) * d
+        if wave == "S" and m.vT <= 0:
+            # fluid layer: shear cannot propagate -> free (Z=0) boundary
+            z_load = np.zeros_like(z_load)
+            continue
+        kd = _kz(m, f, q_factor, wave) * d
         t = np.tan(kd)
-        z_load = m.Z * (z_load - 1j * m.Z * t) / (m.Z - 1j * z_load * t)
-    z0 = get(incident).Z
+        Z = _impedance(m, wave)
+        z_load = Z * (z_load - 1j * Z * t) / (Z - 1j * z_load * t)
+    z0 = _impedance(get(incident), wave)
     r = (z_load - z0) / (z_load + z0)
     return np.abs(r) ** 2
 
@@ -180,12 +206,23 @@ def observable(
     theta: np.ndarray,
     freqs_hz: np.ndarray = DEFAULT_FREQS,
     q_factor: float = 80.0,
+    mode: str = "P",
 ) -> np.ndarray:
-    """Forward map theta = (defect_depth_nm, void_thickness_nm) -> |r|^2(f).
+    """Forward map theta = (defect_depth_nm, void_thickness_nm) -> spectra.
 
-    This is the function the inversion and the Fisher/CRLB analysis
-    differentiate. Finite Q models attenuation losses.
+    mode="P" (default) returns the longitudinal |r|^2(f); mode="S" the
+    shear channel; mode="PS" concatenates both — the acoustic analogue
+    of measuring two optical polarizations. Adding the S channel raises
+    the smallest Fisher eigenvalue for (depth, thickness) by ~1.7x at
+    the reference point (see SPECSHEET.md) — extra channels break
+    near-degeneracy by adding independent information. Finite Q models
+    attenuation losses.
     """
     depth, thick = float(theta[0]), float(theta[1])
     stack = beol_stack(depth, thick)
-    return reflection_spectrum(stack, freqs_hz, q_factor=q_factor)
+    if mode == "PS":
+        return np.concatenate([
+            reflection_spectrum(stack, freqs_hz, q_factor=q_factor, wave="P"),
+            reflection_spectrum(stack, freqs_hz, q_factor=q_factor, wave="S"),
+        ])
+    return reflection_spectrum(stack, freqs_hz, q_factor=q_factor, wave=mode)

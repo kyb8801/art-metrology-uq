@@ -53,6 +53,25 @@ def build_specsheet(
     F_mid = fisher_information(J, ensemble_sigmas[0])
     deg = degeneracy(F_mid)
 
+    # --- polarization channels: does adding S break the near-degeneracy? ---
+    sig0_local = ensemble_sigmas[0]
+    pol = {}
+    for mode in ("P", "S", "PS"):
+        Jm = jacobian(lambda th: observable(th, DEFAULT_FREQS, mode=mode), theta_ref)
+        dm = degeneracy(fisher_information(Jm, sig0_local))
+        pol[mode] = {
+            "lambda_min": float(dm["eigenvalues"][0]),
+            "lambda_max": float(dm["eigenvalues"][-1]),
+            "cond": float(dm["condition_number"]),
+        }
+
+    # --- E-optimal recipe over the default channel catalogue ---
+    from .design import default_catalogue, greedy_e_optimal
+
+    recipe = greedy_e_optimal(
+        default_catalogue(), theta_ref, budget=6, noise_sigma=sig0_local
+    )
+
     # --- global ensembles at each noise regime: residuals -> conformal ---
     rng = np.random.default_rng(seed)
     n = 24 if quick else n_ensemble
@@ -82,6 +101,8 @@ def build_specsheet(
         "sensitivity": dict(zip(PARAMS, sens)),
         "crlb": {s: dict(zip(PARAMS, v)) for s, v in crlb_table.items()},
         "degeneracy": deg,
+        "polarization": pol,
+        "recipe": recipe,
         "conformal": conf,
         "ensembles": ensembles,
         "residuals": ensembles[sig0]["resid"],
@@ -139,6 +160,47 @@ def render_markdown(r: dict) -> str:
         "A large condition number means errors concentrate along this",
         "combination — reporting a single per-parameter error bar would",
         "hide this, so we state it explicitly.",
+        "",
+        "### 3b. Breaking near-degeneracy by adding a polarization channel",
+        "",
+        "Degeneracy is an information problem, so the only cure is more",
+        "independent information. The shear (S) channel reads different",
+        "elastic constants than the longitudinal (P) channel — the acoustic",
+        "analogue of adding a second optical polarization (TE -> TE+TM).",
+        "",
+        "| channels | lambda_min (Fisher) | lambda_max | condition number |",
+        "|---|---|---|---|",
+    ]
+    for mode in ("P", "S", "PS"):
+        pv = r["polarization"][mode]
+        lines.append(
+            f"| {mode} | {pv['lambda_min']:.4g} | {pv['lambda_max']:.4g} | {pv['cond']:.2f} |"
+        )
+    gain = r["polarization"]["PS"]["lambda_min"] / max(r["polarization"]["P"]["lambda_min"], 1e-300)
+    lines += [
+        "",
+        f"Adding S raises the worst-direction information by {gain:.2f}x at",
+        "this operating point. Channels add information; they never remove it.",
+        "",
+        "### 3c. E-optimal measurement recipe (designed before measuring)",
+        "",
+        f"Greedy selection over a catalogue of polarization x frequency-band",
+        f"channels, maximizing lambda_min at each step (noise sigma = "
+        f"{r['recipe']['noise_sigma']}). Selected: "
+        + " -> ".join(r["recipe"]["labels"]) + ".",
+        "",
+        "| step | added channel | lambda_min after |",
+        "|---|---|---|",
+    ]
+    for i, (lbl, lam) in enumerate(
+        zip(r["recipe"]["labels"], r["recipe"]["lambda_min_trajectory"]), 1
+    ):
+        lines.append(f"| {i} | {lbl} | {lam:.4g} |")
+    lines += [
+        "",
+        "The recipe is computed from the forward model alone — the",
+        "measurement plan is optimized in simulation, before any physical",
+        "measurement exists.",
         "",
         "## 4. Distribution-free guarantee — split conformal, two regimes",
         "",

@@ -14,6 +14,7 @@ from .forward import (
     observable,
     reflection_spectrum,
 )
+from .design import Channel, default_catalogue, greedy_e_optimal
 from .inverse import invert, make_case
 from .uq import (
     crlb,
@@ -33,6 +34,9 @@ __all__ = [
     "reflection_spectrum",
     "invert",
     "make_case",
+    "Channel",
+    "default_catalogue",
+    "greedy_e_optimal",
     "crlb",
     "degeneracy",
     "expected_calibration_error",
