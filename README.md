@@ -20,7 +20,7 @@ Two blocks, both tested against known results (`tests/test_forward.py`):
 - **Lamb breathing modes** of elastic spheres — reproduces the canonical Au eigenvalue ξ₀ ≈ 2.93 and published nanoparticle acoustics: Au/Ag/Cu/Si at 30 nm → 101/109/140/192 GHz, f₀ ∝ 1/D. This is the material-fingerprint physics behind resonance-based material ID.
 - **1-D layered-stack reflection** (acoustic transfer matrix / input-impedance recursion) — a BEOL-like SiO₂/Cu stack with a buried compliant defect layer; lossless energy bound enforced.
 
-**Polarization channels (v0.2).** The forward model now supports shear (S) waves alongside longitudinal (P) — the acoustic analogue of adding a second optical polarization. Adding S raises the smallest Fisher eigenvalue for (depth, thickness) by ~1.7x, and `src/artuq/design.py` turns this into E-optimal recipe design: greedy channel selection maximizing worst-direction information, computed from the forward model before any measurement (see SPECSHEET.md sections 3b-3c).
+**Polarization channels (v0.2).** The forward model now supports shear (S) waves alongside longitudinal (P) — the acoustic analogue of adding a second optical polarization. Adding S raises the smallest Fisher eigenvalue for (depth, thickness) by ~1.7x, and `src/artuq/design.py` turns this into E-optimal recipe design: greedy channel selection maximizing worst-direction information, computed from the forward model before any measurement (see SPECSHEET.md sections 3b-3c). Multi-polarization measurement and E-optimal channel selection are claimed in the companion ARS/TEAS filing (KR 10-2026-0128724, filed 2026-07-13, sole inventor).
 
 A physics finding worth reading in `src/artuq/forward.py`: an *ideal air void* is a near-total reflector (impedance ratio ~10⁻⁵ to Cu), so its thickness is nearly invisible to the spectrum — we detected this as a numerical degeneracy and switched the default defect model to a compliant (delamination-like) layer, documenting why.
 
@@ -59,10 +59,6 @@ python scripts/run_cnn_demo.py    # train CNN, write CNN_REPORT.md
 
 Deterministic seeds; CPU-only; no framework dependencies.
 
-## Relation to the ART patent
+## Relation to the patents
 
-The patent (KR 10-2026-0109370) covers the measurement method and apparatus. This repo contains only public-domain physics (Lamb 1882, standard TMM), classical estimation theory, and generic ML — it is the *reliability engineering layer around* the invention, not a disclosure of unfiled subject matter.
-
-## License
-
-MIT (code). The ART invention itself is subject to the patent application above.
+Two sole-inventor KR applications cover the measurement methods this repo accompanies: **10-2026-0109370** (ART — acoustic resonance tomography of buried defects, filed 2026-06-16) and **10-2026-0128724** (ARS/TEAS — acoustic resonance 
