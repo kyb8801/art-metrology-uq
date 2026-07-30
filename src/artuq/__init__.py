@@ -16,6 +16,7 @@ from .forward import (
 )
 from .design import Channel, default_catalogue, greedy_e_optimal
 from .inverse import invert, make_case
+from .metrics import aurc, winkler
 from .uq import (
     crlb,
     degeneracy,
@@ -37,6 +38,8 @@ __all__ = [
     "Channel",
     "default_catalogue",
     "greedy_e_optimal",
+    "aurc",
+    "winkler",
     "crlb",
     "degeneracy",
     "expected_calibration_error",
